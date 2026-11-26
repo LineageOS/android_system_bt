@@ -639,9 +639,11 @@ void handle_rc_browse_connect(tBTA_AV_RC_BROWSE_OPEN* p_rc_br_open) {
    * probably not preferred anyways. */
   if (p_rc_br_open->status == BTA_AV_SUCCESS) {
     p_dev->br_connected = true;
-    do_in_jni_thread(FROM_HERE,
-                     base::Bind(bt_rc_ctrl_callbacks->connection_state_cb, true,
-                                true, p_dev->rc_addr));
+    if (bt_rc_ctrl_callbacks != NULL) {
+      do_in_jni_thread(FROM_HERE,
+                       base::Bind(bt_rc_ctrl_callbacks->connection_state_cb,
+                                  true, true, p_dev->rc_addr));
+    }
   }
 }
 
@@ -705,12 +707,12 @@ void handle_rc_connect(tBTA_AV_RC_OPEN* p_rc_open) {
     do_in_jni_thread(FROM_HERE,
                      base::Bind(bt_rc_ctrl_callbacks->connection_state_cb, true,
                                 false, p_dev->rc_addr));
-  }
-  /* report connection state if remote device is AVRCP target */
-  handle_rc_ctrl_features(p_dev);
+    /* report connection state if remote device is AVRCP target */
+    handle_rc_ctrl_features(p_dev);
 
-  /* report psm if remote device is AVRCP target */
-  handle_rc_ctrl_psm(p_dev);
+    /* report psm if remote device is AVRCP target */
+    handle_rc_ctrl_psm(p_dev);
+  }
 }
 
 /***************************************************************************
