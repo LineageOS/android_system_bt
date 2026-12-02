@@ -237,6 +237,14 @@ static void bte_scan_filt_param_cfg_evt(UINT8 action_type,
                                            tBTA_DM_BLE_PF_AVBL_SPACE avbl_space,
                                            tBTA_DM_BLE_REF_VALUE ref_value,
                                            tBTA_STATUS status);
+
+/* Controllers without APCF offload (max_filter == 0) reject filter setup. */
+static bool btif_dm_scan_filter_supported(void)
+{
+    tBTM_BLE_VSC_CB cmn_vsc_cb;
+    BTM_BleGetVendorCapabilities(&cmn_vsc_cb);
+    return cmn_vsc_cb.filter_support && cmn_vsc_cb.max_filter > 0;
+}
 #endif
 
 static char* btif_get_default_local_name();
@@ -1606,8 +1614,9 @@ static void btif_dm_search_devices_evt (UINT16 event, char *p_param)
 #if (defined(BLE_INCLUDED) && (BLE_INCLUDED == TRUE))
             tBTA_DM_BLE_PF_FILT_PARAMS adv_filt_param;
             memset(&adv_filt_param, 0, sizeof(tBTA_DM_BLE_PF_FILT_PARAMS));
-            BTA_DmBleScanFilterSetup(BTA_DM_BLE_SCAN_COND_DELETE, 0, &adv_filt_param, NULL,
-                                     bte_scan_filt_param_cfg_evt, 0);
+            if (btif_dm_scan_filter_supported())
+                BTA_DmBleScanFilterSetup(BTA_DM_BLE_SCAN_COND_DELETE, 0, &adv_filt_param,
+                                         NULL, bte_scan_filt_param_cfg_evt, 0);
 #endif
         }
         break;
@@ -1631,8 +1640,9 @@ static void btif_dm_search_devices_evt (UINT16 event, char *p_param)
 #if (defined(BLE_INCLUDED) && (BLE_INCLUDED == TRUE))
                tBTA_DM_BLE_PF_FILT_PARAMS adv_filt_param;
                memset(&adv_filt_param, 0, sizeof(tBTA_DM_BLE_PF_FILT_PARAMS));
-               BTA_DmBleScanFilterSetup(BTA_DM_BLE_SCAN_COND_DELETE, 0, &adv_filt_param, NULL,
-                                        bte_scan_filt_param_cfg_evt, 0);
+               if (btif_dm_scan_filter_supported())
+                   BTA_DmBleScanFilterSetup(BTA_DM_BLE_SCAN_COND_DELETE, 0, &adv_filt_param,
+                                            NULL, bte_scan_filt_param_cfg_evt, 0);
 #endif
                HAL_CBACK(bt_hal_cbacks, discovery_state_changed_cb, BT_DISCOVERY_STOPPED);
            }
@@ -2548,20 +2558,22 @@ bt_status_t btif_dm_start_discovery(void)
         return BT_STATUS_BUSY;
 
 #if (defined(BLE_INCLUDED) && (BLE_INCLUDED == TRUE))
-    memset(&adv_filt_param, 0, sizeof(tBTA_DM_BLE_PF_FILT_PARAMS));
-    /* Cleanup anything remaining on index 0 */
-    BTA_DmBleScanFilterSetup(BTA_DM_BLE_SCAN_COND_DELETE, 0, &adv_filt_param, NULL,
-                             bte_scan_filt_param_cfg_evt, 0);
+    if (btif_dm_scan_filter_supported()) {
+        memset(&adv_filt_param, 0, sizeof(tBTA_DM_BLE_PF_FILT_PARAMS));
+        /* Cleanup anything remaining on index 0 */
+        BTA_DmBleScanFilterSetup(BTA_DM_BLE_SCAN_COND_DELETE, 0, &adv_filt_param, NULL,
+                                 bte_scan_filt_param_cfg_evt, 0);
 
-    /* Add an allow-all filter on index 0*/
-    adv_filt_param.dely_mode = IMMEDIATE_DELY_MODE;
-    adv_filt_param.feat_seln = ALLOW_ALL_FILTER;
-    adv_filt_param.filt_logic_type = BTA_DM_BLE_PF_FILT_LOGIC_OR;
-    adv_filt_param.list_logic_type = BTA_DM_BLE_PF_LIST_LOGIC_OR;
-    adv_filt_param.rssi_low_thres = LOWEST_RSSI_VALUE;
-    adv_filt_param.rssi_high_thres = LOWEST_RSSI_VALUE;
-    BTA_DmBleScanFilterSetup(BTA_DM_BLE_SCAN_COND_ADD, 0, &adv_filt_param, NULL,
-                             bte_scan_filt_param_cfg_evt, 0);
+        /* Add an allow-all filter on index 0*/
+        adv_filt_param.dely_mode = IMMEDIATE_DELY_MODE;
+        adv_filt_param.feat_seln = ALLOW_ALL_FILTER;
+        adv_filt_param.filt_logic_type = BTA_DM_BLE_PF_FILT_LOGIC_OR;
+        adv_filt_param.list_logic_type = BTA_DM_BLE_PF_LIST_LOGIC_OR;
+        adv_filt_param.rssi_low_thres = LOWEST_RSSI_VALUE;
+        adv_filt_param.rssi_high_thres = LOWEST_RSSI_VALUE;
+        BTA_DmBleScanFilterSetup(BTA_DM_BLE_SCAN_COND_ADD, 0, &adv_filt_param, NULL,
+                                 bte_scan_filt_param_cfg_evt, 0);
+    }
 
     /* TODO: Do we need to handle multiple inquiries at the same time? */
 
