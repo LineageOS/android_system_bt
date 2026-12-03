@@ -689,6 +689,7 @@ bt_status_t btif_hh_connect(bt_bdaddr_t *bd_addr)
      pagescan mode, we will do 2 retries to connect before giving up */
     tBTA_SEC sec_mask = BTUI_HH_SECURITY;
     btif_hh_cb.status = BTIF_HH_DEV_CONNECTING;
+    btif_hh_cb.pending_conn_address = *bd_addr;
     BTA_HhOpen(*bda, BTA_HH_PROTO_RPT_MODE, sec_mask);
 
     HAL_CBACK(bt_hh_callbacks, connection_state_cb, bd_addr, BTHH_CONN_STATE_CONNECTING);
@@ -865,6 +866,8 @@ static void btif_hh_upstreams_evt(UINT16 event, char* p_param)
                         BTHH_CONN_STATE_DISCONNECTED);
               return;
             }
+
+            memset(&btif_hh_cb.pending_conn_address, 0, sizeof(bt_bdaddr_t));
 
             if (p_data->conn.status == BTA_HH_OK) {
                 p_dev = btif_hh_find_connected_dev_by_handle(p_data->conn.handle);
